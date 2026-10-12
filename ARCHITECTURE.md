@@ -19,11 +19,13 @@
 
 当前产品目标不是只有登录和控制台；账号体系与控制台只是后续功能模块的公共入口和调试基础。
 
+> `no-login` 分支偏离主分支的账号启动流程：它面向独立体验包，默认创建 `#NoLogin` 访客会话，并直接进入主页。主分支的登录实现保留在分支中，但当前不再接入导航。
+
 ## 2. 分层与数据流
 
 ```text
 UI 层
-  LoginScreen / ConsoleScreen / HomeScreen / CalendarScreen / ScheduleScreen / SettingsScreen
+  ConsoleScreen / HomeScreen / CalendarScreen / ScheduleScreen / SettingsScreen
   只展示 UiState、转发用户事件
         ↓
 Presentation 状态层
@@ -42,9 +44,8 @@ Data 层
 ### UI / Presentation 层
 
 - `MainActivity` 使用 `ComponentActivity`、`enableEdgeToEdge`、`ATOMTheme` 和 `NavHost`。
-- 登录页和控制台页分别是 `LoginScreen`、`ConsoleScreen`。
-- 注册页是登录页的附属路由；注册成功后返回登录页并预填用户名。
-- 设置页首项是 `SettingsUserCard`；长按弹出退出按钮，退出完成后由 `MainActivity` 清除主页返回栈并回到登录页。
+- 启动路由固定为 `MAIN`；`LoginScreen` 与 `RegisterScreen` 源码保留但未接入导航。
+- 设置页首项是 `SettingsUserCard`，显示 `#NoLogin` 访客身份；本分支移除长按和 Logout 按钮。
 - 页面通过 `hiltViewModel()` 获取 ViewModel。
 - ViewModel 持有 StateFlow 驱动的不可变 UiState，UI 不直接访问 Repository。
 - 控制台输入框使用 Material 3 `ExposedDropdownMenuBox` 提供指令名和参数段候选；指令名按字母序过滤。
@@ -57,7 +58,7 @@ Data 层
 
 - `SessionRepository` 是会话业务接口，`RemoteSessionRepository` 是当前实现。
 - `SessionDataStore` 只负责会话的读写和清除，不包含登录业务规则。
-- 应用启动会先等待 DataStore 会话恢复，再根据 `SessionState` 决定初始进入登录页还是主页。
+- 应用启动先清除旧 Nilset 会话数据，再等待 `NoLoginSession` 就绪；访客用户名固定为 `local`，远端账号同步因未登录而禁用。
 - `DaizyNightApi` 定义注册、登录、刷新访问令牌、获取私有和公开用户信息、读取私有/公共课表以及写入/删除个人课表接口。
 - `AuthInterceptor` 从会话状态读取 access token，并统一添加 `Authorization: Bearer` 头。
 - 用户信息接口使用 `/api/v1/user/{username}/info`；路径用户名来自持久化会话，仅用于服务端属主校验。
@@ -115,7 +116,7 @@ Data 层
 ### 指令
 
 - 当前指令包括 `/status`、`/config`、`/no:login`、`/clear:data`、`/cls` 和内置 `/help`。
-- `/config set host_addr` 将服务器地址持久化到 `nilset_config` DataStore，默认值为 `syewiki.top:4703`；`DynamicBaseUrlInterceptor` 在每次请求前把 Retrofit 请求重写到该地址，`clear` 移除覆盖键。
+- `/config set host_addr` 将服务器地址持久化到 `nilset_config` DataStore，默认值为 `127.0.0.1:4703`；首次进入分支会移除旧覆盖地址，`clear` 移除覆盖键。`DynamicBaseUrlInterceptor` 在每次请求前把 Retrofit 请求重写到该地址。
 - `/no:login`、`/clear:data` 只在 debug 构建可见且可执行。
 - `/cls` 清空控制台历史；`/clear:data` 清除本地会话数据，两者职责不同。
 - 控制台历史保存在 `ConsoleHistoryRepository` 进程内单例中，导航返回后仍可显示。

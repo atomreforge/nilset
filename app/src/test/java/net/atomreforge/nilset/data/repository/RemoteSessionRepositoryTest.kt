@@ -18,6 +18,7 @@ import net.atomreforge.nilset.data.remote.dto.RegisterResponse
 import net.atomreforge.nilset.data.remote.dto.SignOutRequest
 import net.atomreforge.nilset.data.remote.dto.UserInfoResponse
 import net.atomreforge.nilset.data.session.SessionDataStore
+import net.atomreforge.nilset.data.session.NoLoginSession
 import net.atomreforge.nilset.data.session.SessionState
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
@@ -32,14 +33,17 @@ import java.io.IOException
 class RemoteSessionRepositoryTest {
 
     @Test
-    fun `restores persisted session when repository becomes ready`() = runTest {
+    fun `clears persisted session when repository becomes ready`() = runTest {
         val saved = loggedInState()
-        val repository = createRepository(api = FakeDaizyNightApi(), dataStore = FakeSessionDataStore(saved))
+        val dataStore = FakeSessionDataStore(saved)
+        val repository = createRepository(api = FakeDaizyNightApi(), dataStore = dataStore)
 
         advanceUntilIdle()
+        testScheduler.runCurrent()
 
         assertTrue(repository.isSessionReady.value)
-        assertEquals(saved, repository.sessionState.value)
+        assertEquals(NoLoginSession.create(), repository.sessionState.value)
+        assertNull(dataStore.saved)
     }
 
     @Test
@@ -89,7 +93,7 @@ class RemoteSessionRepositoryTest {
         val result = repository.login("alice", "password")
 
         assertTrue(result.isFailure)
-        assertEquals(SessionState(), repository.sessionState.value)
+        assertEquals(NoLoginSession.create(), repository.sessionState.value)
         assertNull(dataStore.saved)
     }
 
@@ -127,17 +131,20 @@ class RemoteSessionRepositoryTest {
 
         assertTrue(result.isFailure)
         assertEquals("无法连接服务端，请检查网络或后端地址", result.exceptionOrNull()?.message)
-        assertEquals(SessionState(), repository.sessionState.value)
+        assertEquals(NoLoginSession.create(), repository.sessionState.value)
         assertNull(dataStore.saved)
     }
 
     @Test
     fun `refresh success updates and persists both tokens`() = runTest {
-        val dataStore = FakeSessionDataStore(loggedInState())
         val api = FakeDaizyNightApi().apply {
+            loginResponse = LoginResponse(ACCESS_TOKEN, REFRESH_TOKEN)
+            userInfoResponse = userInfo()
             refreshResponse = LoginResponse(NEW_ACCESS_TOKEN, NEW_REFRESH_TOKEN)
         }
+        val dataStore = FakeSessionDataStore()
         val repository = createRepository(api, dataStore)
+        repository.login("alice", "password")
 
         val token = repository.refreshAccessTokenBlocking()
 
@@ -149,26 +156,32 @@ class RemoteSessionRepositoryTest {
 
     @Test
     fun `invalid refresh clears session`() = runTest {
-        val dataStore = FakeSessionDataStore(loggedInState())
         val api = FakeDaizyNightApi().apply {
+            loginResponse = LoginResponse(ACCESS_TOKEN, REFRESH_TOKEN)
+            userInfoResponse = userInfo()
             refreshError = httpException(401)
         }
+        val dataStore = FakeSessionDataStore()
         val repository = createRepository(api, dataStore)
+        repository.login("alice", "password")
 
         val token = repository.refreshAccessTokenBlocking()
 
         assertNull(token)
-        assertEquals(SessionState(), repository.sessionState.value)
+        assertEquals(NoLoginSession.create(), repository.sessionState.value)
         assertNull(dataStore.saved)
     }
 
     @Test
     fun `network failure during refresh preserves session`() = runTest {
-        val initial = loggedInState()
         val api = FakeDaizyNightApi().apply {
+            loginResponse = LoginResponse(ACCESS_TOKEN, REFRESH_TOKEN)
+            userInfoResponse = userInfo()
             refreshError = IOException("offline")
         }
-        val repository = createRepository(api, FakeSessionDataStore(initial))
+        val repository = createRepository(api, FakeSessionDataStore())
+        repository.login("alice", "password")
+        val initial = repository.sessionState.value
 
         val token = repository.refreshAccessTokenBlocking()
 
@@ -178,11 +191,14 @@ class RemoteSessionRepositoryTest {
 
     @Test
     fun `serialization failure during refresh preserves session`() = runTest {
-        val initial = loggedInState()
         val api = FakeDaizyNightApi().apply {
+            loginResponse = LoginResponse(ACCESS_TOKEN, REFRESH_TOKEN)
+            userInfoResponse = userInfo()
             refreshError = SerializationException("invalid response")
         }
-        val repository = createRepository(api, FakeSessionDataStore(initial))
+        val repository = createRepository(api, FakeSessionDataStore())
+        repository.login("alice", "password")
+        val initial = repository.sessionState.value
 
         val token = repository.refreshAccessTokenBlocking()
 
@@ -192,17 +208,20 @@ class RemoteSessionRepositoryTest {
 
     @Test
     fun `logout signs out with refreshed token and clears local session`() = runTest {
-        val dataStore = FakeSessionDataStore(loggedInState())
         val api = FakeDaizyNightApi().apply {
+            loginResponse = LoginResponse(ACCESS_TOKEN, REFRESH_TOKEN)
+            userInfoResponse = userInfo()
             refreshResponse = LoginResponse(NEW_ACCESS_TOKEN, NEW_REFRESH_TOKEN)
         }
+        val dataStore = FakeSessionDataStore()
         val repository = createRepository(api, dataStore)
+        repository.login("alice", "password")
 
         val result = repository.logout()
 
         assertTrue(result.isSuccess)
         assertEquals(NEW_REFRESH_TOKEN, api.signedOutRefreshTokens.single())
-        assertEquals(SessionState(), repository.sessionState.value)
+        assertEquals(NoLoginSession.create(), repository.sessionState.value)
         assertNull(dataStore.saved)
     }
 
@@ -211,7 +230,7 @@ class RemoteSessionRepositoryTest {
         dataStore: FakeSessionDataStore,
     ): RemoteSessionRepository {
         return RemoteSessionRepository(api, dataStore, backgroundScope)
-            .also { testScheduler.runCurrent() }
+            .also { this@createRepository.advanceUntilIdle() }
     }
 
     private fun loggedInState() = SessionState(

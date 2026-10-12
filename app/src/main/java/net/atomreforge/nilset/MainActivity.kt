@@ -25,8 +25,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -45,10 +43,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import net.atomreforge.nilset.const.AppRoutes
 import net.atomreforge.nilset.ui.console.ConsoleScreen
 import net.atomreforge.nilset.ui.console.ConsoleSettingsScreen
-import net.atomreforge.nilset.ui.login.LoginScreen
 import net.atomreforge.nilset.ui.main.MainScreen
 import net.atomreforge.nilset.ui.main.popBackStackIfCurrent
-import net.atomreforge.nilset.ui.register.RegisterScreen
 import net.atomreforge.nilset.ui.settings.ThemeSettingsScreen
 import net.atomreforge.nilset.ui.settings.CustomSettingsScreen
 import net.atomreforge.nilset.ui.settings.NotificationSettingsScreen
@@ -77,7 +73,6 @@ class MainActivity : ComponentActivity() {
                     val backgroundImage = rememberCustomBackgroundImage(themeSettings.backgroundImageUri)
                     val sessionViewModel: SessionViewModel = hiltViewModel()
                     val isSessionReady by sessionViewModel.isSessionReady.collectAsStateWithLifecycle()
-                    val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
 
                     if (!isThemeReady || !isSessionReady) {
                         Box(
@@ -90,11 +85,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val snackbarHostState = SnackbarHostState()
-                    val snackbarScope = rememberCoroutineScope()
                     val navController = rememberNavController()
-                    val startDestination = remember {
-                        if (sessionState.isLoggedIn) AppRoutes.MAIN else AppRoutes.LOGIN
-                    }
+                    val startDestination = AppRoutes.MAIN
                     val currentRoute by navController.currentBackStackEntryAsState()
 
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -124,39 +116,6 @@ class MainActivity : ComponentActivity() {
                             navController = navController,
                             startDestination = startDestination,
                         ) {
-                            composable(AppRoutes.LOGIN) {
-                                val registeredUsername = it.savedStateHandle
-                                    .get<String>(AppRoutes.REGISTERED_USERNAME_KEY)
-                                LoginScreen(
-                                    registeredUsername = registeredUsername,
-                                    snackbarHostState = snackbarHostState,
-                                    snackbarScope = snackbarScope,
-                                    onNavigateToRegister = { navController.navigate(AppRoutes.REGISTER) },
-                                    onNavigateToConsole = { navController.navigate(AppRoutes.CONSOLE) },
-                                    onNavigateToHome = {
-                                        navController.navigate(AppRoutes.MAIN) {
-                                            launchSingleTop = true
-                                            popUpTo(AppRoutes.LOGIN) {
-                                                inclusive = true
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                            composable(AppRoutes.REGISTER) {
-                                RegisterScreen(
-                                    onNavigateBack = {
-                                        navController.popBackStackIfCurrent(AppRoutes.REGISTER)
-                                    },
-                                    onRegistered = { username ->
-                                        navController.previousBackStackEntry?.savedStateHandle?.set(
-                                            AppRoutes.REGISTERED_USERNAME_KEY,
-                                            username,
-                                        )
-                                        navController.popBackStackIfCurrent(AppRoutes.REGISTER)
-                                    },
-                                )
-                            }
                             composable(AppRoutes.THEME_SETTINGS) {
                                 ThemeSettingsScreen(
                                     onNavigateBack = {
@@ -216,13 +175,6 @@ class MainActivity : ComponentActivity() {
                             }
                             composable(AppRoutes.MAIN) {
                                 MainScreen(
-                                    onLoggedOut = {
-                                        navController.navigate(AppRoutes.LOGIN) {
-                                            popUpTo(AppRoutes.MAIN) {
-                                                inclusive = true
-                                            }
-                                        }
-                                    },
                                     onOpenConsole = {
                                         navController.navigate(AppRoutes.CONSOLE) {
                                             launchSingleTop = true

@@ -14,14 +14,14 @@ class HostAddressNormalizerTest {
 
     @Test
     fun `accepts domain with port`() {
-        val result = HostAddressNormalizer.normalize("syewiki.top:4703")
+        val result = HostAddressNormalizer.normalize("demo.invalid:4703")
 
-        assertEquals("syewiki.top:4703", result.getOrThrow())
+        assertEquals("demo.invalid:4703", result.getOrThrow())
     }
 
     @Test
     fun `rejects path`() {
-        val result = HostAddressNormalizer.normalize("syewiki.top:4703/api")
+        val result = HostAddressNormalizer.normalize("demo.invalid:4703/api")
 
         assertTrue(result.isFailure)
     }
@@ -29,8 +29,8 @@ class HostAddressNormalizerTest {
     @Test
     fun `builds http base url`() {
         assertEquals(
-            "http://syewiki.top:4703/",
-            HostAddressNormalizer.toBaseUrl("syewiki.top:4703"),
+            "http://demo.invalid:4703/",
+            HostAddressNormalizer.toBaseUrl("demo.invalid:4703"),
         )
     }
 }

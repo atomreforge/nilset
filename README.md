@@ -6,12 +6,13 @@ ATOM「空集」（Nilset） 是 ATOM 生态中的 Android 客户端，定位是
 
 客户端依赖 [atomreforge/daizy-night-server](https://github.com/atomreforge/daizy-night-server) 提供后端 API。该仓库是服务端项目；本仓库只包含 Android 客户端代码。
 
+> 当前 `no-login` 分支是独立体验分支：应用包名为 `net.atomreforge.nilset.nologin`，启动后直接进入主页；Nilset 登录、注册和登出入口已移除，B站登录不受影响。默认服务端地址只指向本机，不会携带公网服务端预设。
+
 ## 功能
 
 ### 当前能力
 
-- 登录与注册 API 接入；注册提供与服务端规则一致的本地校验、确认密码和注册码输入，成功后返回登录页并预填用户名。
-- 设置页顶部提供用户卡片，显示昵称和用户名；Logout 按钮默认灰色禁用，长按卡片后变为错误色可点击，点击其他位置会取消启用。头像当前仅保留 `avatar` 空字段。
+- 无 Nilset 登录体验：启动后以 `isSpecialMode` 访客会话直接进入主页，移除登录、注册和 Logout UI 入口；设置页用户卡显示 `#NoLogin` 与 `@local`。
 - 基于 DataStore 的会话、主题、当前用户本地课表和课表查看偏好持久化，应用重启后可恢复状态。
 - 类终端控制台页面，支持内部指令扩展。
 - 控制台顶栏提供附属设置页入口；控制台设置页支持单独开关控制台背景和调整输出字号，返回层级与控制台保持一致。
@@ -102,23 +103,15 @@ Release 签名、本地 keystore 生成和 GitHub Pre-release 发布流程见 [R
 
 ## 后端联调
 
-客户端默认连接 Daizy Night 服务端。模拟器访问宿主机上的本机后端时，`baseUrl` 使用：
+`no-login` 分支默认只使用本机地址：
 
 ```yaml
 api:
-  baseUrl: http://10.0.2.2:4703
+  baseUrl: http://127.0.0.1:4703
 apiPrefix: /api/v1
 ```
 
-控制台 `/config set host_addr <address>` 会在运行时覆盖所有 API 请求的 host 和端口，地址支持 IP、域名和可选协议/端口，并持久化到 `nilset_config`；`/config clear host_addr` 恢复默认 `syewiki.top:4703`。Retrofit 仍使用 YAML 中的 `baseUrl` 作为启动占位，实际请求由动态 BaseUrl 拦截器重写。
-
-Android 默认禁止 release 包访问明文 HTTP。服务端联调应优先启用 HTTPS，并使用：
-
-```text
-/config set host_addr https://<server-domain>:<port>
-```
-
-本地例外仅覆盖模拟器宿主机 `10.0.2.2` 和本机回环 `127.0.0.1`。真机通过 USB 联调时，可先执行 `adb reverse tcp:4703 tcp:4703`，再将服务器地址设为 `127.0.0.1:4703`。不要在 release 构建中全局开放明文 HTTP。
+控制台 `/config set host_addr <address>` 仍可在运行时覆盖地址；`/config clear host_addr` 恢复默认 `127.0.0.1:4703`。首次启动该分支时会清除旧安装遗留的服务端覆盖地址，避免公网预设残留。Android 模拟器需要临时连宿主机时，可改为 `http://10.0.2.2:4703`。
 
 当前客户端调用的接口包括：
 
@@ -160,7 +153,7 @@ main:
   isDebugMode: true
 
 api:
-  baseUrl: http://10.0.2.2:4703
+  baseUrl: http://127.0.0.1:4703
   apiPrefix: /api/v1
   timeouts:
     connect: 10s
@@ -192,12 +185,12 @@ theme:
 
 ## 项目状态
 
-- 当前基线为 v0.3.0-pre.1。
+- 当前基线为 v0.3.0-nologin.1。
 - Phase 0-6 已完成：架构分层、ViewModel、会话持久化、指令系统、Compose、Hilt、令牌自动刷新、文件日志、CI 和核心会话测试。
 - v0.2.0 对齐服务端 v0.7.1/v0.7.2：补齐健康检查 401 状态、公共用户信息、私有课表 GET、私有课程信息 `roaming` 同步、重装后远端恢复和离线覆盖语义。
 - v0.2.1 新增 BiliNil 模块：封面下载支持 av、BV、直播间和 `b23.tv` 输入解析，顶部提供封面下载/视频下载选项卡切换。
 - v0.2.2 完善 BiliNil：补齐视频下载管线、B站 WebView Cookie 登录、清晰度选择和 Windows 兼容导出文件名。
-- v0.3.0-pre.1 建立发布基线：支持本地/CI release 签名配置和 GitHub Pre-release 产物。
+- v0.3.0-nologin.1 建立无 Nilset 登录的独立体验包：应用包名与正式测试包分开，服务端默认地址只保留本机。
 - Phase 7 计划完善发布工程化，包括 R8、签名、崩溃上报和 baseline profile。
 
 架构设计与阶段规划见 [ARCHITECTURE.md](ARCHITECTURE.md)。

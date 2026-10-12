@@ -36,11 +36,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "net.atomreforge.nilset"
+        applicationId = "net.atomreforge.nilset.nologin"
         minSdk = 29
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.3.0-pre.2"
+        versionCode = 8
+        versionName = "0.3.0-nologin.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

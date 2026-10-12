@@ -2,6 +2,7 @@ package net.atomreforge.nilset.data.repository
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import javax.inject.Inject
@@ -54,6 +55,14 @@ class PreferencesConfigRepository @Inject constructor(
 
     init {
         scope.launch {
+            val preferences = dataStore.data.first()
+            val isHostMigrated = preferences[booleanPreferencesKey(ConfigStoreKeys.NO_LOGIN_HOST_MIGRATED)] == true
+            if (!isHostMigrated) {
+                dataStore.edit { storedPreferences ->
+                    storedPreferences.remove(stringPreferencesKey(ConfigStoreKeys.HOST_ADDR))
+                    storedPreferences[booleanPreferencesKey(ConfigStoreKeys.NO_LOGIN_HOST_MIGRATED)] = true
+                }
+            }
             val storedValue = dataStore.data.first()[stringPreferencesKey(ConfigStoreKeys.HOST_ADDR)]
             if (storedValue != null) {
                 HostAddressNormalizer.normalize(storedValue).onSuccess { value ->

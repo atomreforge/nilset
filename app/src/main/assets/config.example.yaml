@@ -1,4 +1,4 @@
-# ATOM「空集」客户端配置模板
+# ATOM「空集」No-login 客户端配置模板
 # 复制此文件为 config.yaml 并填入实际值。
 
 main:
@@ -6,9 +6,7 @@ main:
 
 api:
   # 必填。后端服务地址。
-  # Android 模拟器访问本机: http://10.0.2.2:4703/
-  # 真机局域网: http://<电脑局域网IP>:4703/
-  # 生产环境: https://<域名>/
+  # 默认只指向本机。模拟器可临时改为 http://10.0.2.2:4703
   baseUrl: http://127.0.0.1:4703
   apiPrefix: /api/v1
   timeouts:

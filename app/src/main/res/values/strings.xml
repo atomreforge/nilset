@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">空集</string>
+    <string name="app_name">空集 NoLogin</string>
     <string name="login_title">「空集」</string>
     <string name="username_hint">用户名</string>
     <string name="password_hint">密码</string>

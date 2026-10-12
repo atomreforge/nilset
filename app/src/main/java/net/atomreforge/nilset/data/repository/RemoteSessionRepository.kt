@@ -20,6 +20,7 @@ import net.atomreforge.nilset.data.remote.dto.RefreshTokenRequest
 import net.atomreforge.nilset.data.remote.dto.LoginRequest
 import net.atomreforge.nilset.data.remote.dto.RegisterRequest
 import net.atomreforge.nilset.data.session.SessionDataStore
+import net.atomreforge.nilset.data.session.NoLoginSession
 import net.atomreforge.nilset.data.session.SessionState
 import net.atomreforge.nilset.data.session.UserInfo
 import javax.inject.Inject
@@ -32,20 +33,15 @@ class RemoteSessionRepository @Inject constructor(
     @param:SessionScope private val scope: CoroutineScope,
 ) : SessionRepository, SessionTokenRefresher {
 
-    private val _sessionState = MutableStateFlow(SessionState())
+    private val _sessionState = MutableStateFlow(NoLoginSession.create())
     override val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
     private val _isSessionReady = MutableStateFlow(false)
     override val isSessionReady: StateFlow<Boolean> = _isSessionReady.asStateFlow()
     private val refreshMutex = Mutex()
 
     init {
-        scope.launch {
-            try {
-                restoreFromDisk()
-            } finally {
-                _isSessionReady.value = true
-            }
-        }
+        _isSessionReady.value = true
+        scope.launch { dataStore.clear() }
     }
 
     override suspend fun login(username: String, password: String): Result<Unit> {
@@ -70,7 +66,7 @@ class RemoteSessionRepository @Inject constructor(
             persist(state)
             Result.success(Unit)
         } catch (e: Exception) {
-            _sessionState.value = SessionState()
+            _sessionState.value = NoLoginSession.create()
             dataStore.clear()
             Result.failure(toLoginMessage(e))
         }
@@ -152,37 +148,23 @@ class RemoteSessionRepository @Inject constructor(
                 }
             }
         }
-        _sessionState.value = SessionState()
+        _sessionState.value = NoLoginSession.create()
         dataStore.clear()
         return Result.success(Unit)
     }
 
     override fun enterSpecialMode() {
-        _sessionState.update {
-            it.copy(
-                isSpecialMode = true,
-                isLoggedIn = false,
-                username = null,
-                userInfo = null,
-                accessToken = null,
-                refreshToken = null,
-            )
-        }
+        _sessionState.value = NoLoginSession.create()
         scope.launch { dataStore.clear() }
     }
 
     override fun clear() {
-        _sessionState.value = SessionState()
+        _sessionState.value = NoLoginSession.create()
         scope.launch { dataStore.clear() }
     }
 
     private suspend fun persist(state: SessionState) {
         dataStore.save(state)
-    }
-
-    private suspend fun restoreFromDisk() {
-        val saved = dataStore.load() ?: return
-        _sessionState.value = saved
     }
 
     override fun refreshAccessTokenBlocking(): String? = runBlocking {
@@ -220,7 +202,7 @@ class RemoteSessionRepository @Inject constructor(
     }
 
     private suspend fun clearSession() {
-        _sessionState.value = SessionState()
+        _sessionState.value = NoLoginSession.create()
         dataStore.clear()
     }
 

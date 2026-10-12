@@ -30,17 +30,6 @@ class SettingsViewModel @Inject constructor(
         serverConnectionManager.uiState
     val sessionState: StateFlow<SessionState> = sessionRepository.sessionState
 
-    private val _isLoggedOut = MutableStateFlow(false)
-    val isLoggedOut: StateFlow<Boolean> = _isLoggedOut.asStateFlow()
-
-    fun logout() {
-        viewModelScope.launch {
-            sessionRepository.logout().onSuccess {
-                _isLoggedOut.value = true
-            }
-        }
-    }
-
     fun retryServerConnection() {
         serverConnectionManager.requestManualRetry()
     }
